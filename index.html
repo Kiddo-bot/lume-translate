@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lume Translate Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <style>
+        :root { 
+            --bg: #0b0f1a; 
+            --card: rgba(16, 23, 42, 0.4); 
+            --accent: #3b82f6; --text: #f8fafc; --text-dim: #94a3b8; --error: #ef4444; --success: #22c55e;
+            --glass: rgba(255, 255, 255, 0.05); 
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.35);
+        }
+        .light { 
+            --bg: #e2e8f0; 
+            --card: rgba(255, 255, 255, 0.45);
+            --accent: #2563eb; --text: #0f172a; --text-dim: #64748b;
+            --glass: rgba(255, 255, 255, 0.5); 
+            --glass-border: rgba(255, 255, 255, 0.6);
+            --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+        }
+        * { box-sizing: border-box; transition: background 0.2s, color 0.2s, box-shadow 0.2s; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); margin: 0; color: var(--text); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 12px; }
+        
+        .app-card { 
+            width: 100%; max-width: 460px; background: var(--card); 
+            backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px);
+            border-radius: 36px; padding: 28px; border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow); position: relative;
+        }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .logo { font-family: 'Outfit', sans-serif; font-size: 28px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 10px; }
+        
+        button { 
+            cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid var(--glass-border); outline: none; 
+            background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: var(--text);
+        }
+        button:active { transform: scale(0.94); background: rgba(255,255,255,0.15); }
+
+        .icon-btn { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+
+        .lang-selector { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-bottom: 20px; }
+        .lang-box { display: flex; flex-direction: column; gap: 6px; }
+        
+        /* Glassy Inputs */
+        .search-input, select, textarea {
+            width: 100%; border-radius: 12px; border: 1px solid var(--glass-border); 
+            background: rgba(255, 255, 255, 0.03); color: var(--text); outline: none;
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .light .search-input, .light select, .light textarea {
+            background: rgba(255, 255, 255, 0.35); box-shadow: inset 0 2px 5px rgba(0,0,0,0.03);
+        }
+
+        .search-input { padding: 10px; font-size: 12px; }
+        select { padding: 12px; font-size: 13px; appearance: none; cursor: pointer;}
+        
+        textarea { height: 110px; padding: 16px; border-radius: 20px; font-size: 14px; resize: none; line-height: 1.5; }
+        #outputText { background: rgba(59, 130, 246, 0.05); border-color: rgba(59, 130, 246, 0.2); margin-top: 10px; }
+        .light #outputText { background: rgba(59, 130, 246, 0.1); }
+
+        .swap-btn { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: white; border: none; display: flex; justify-content: center; align-items: center; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+
+        .img-preview-container { width: 100%; max-height: 150px; border-radius: 18px; overflow: hidden; margin-bottom: 14px; display: none; background: #000; border: 1px solid var(--glass-border); }
+        #mainPreview { width: 100%; height: 100%; object-fit: contain; }
+
+        .main-btn { width: 100%; padding: 16px; background: var(--accent); color: white; border-radius: 16px; font-weight: 700; font-size: 15px; border: none; margin: 16px 0; box-shadow: 0 8px 16px -4px rgba(59, 130, 246, 0.4); }
+        
+        .action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+        .sub-btn { padding: 12px; border-radius: 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        
+        /* Fixed: Fully Proportional Widths for Listen/Copy Buttons */
+        .copy-footer { display: flex; gap: 10px; margin-top: 12px; width: 100%; }
+        .copy-btn-small { flex: 1; padding: 14px; border-radius: 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--glass); }
+
+        .center-footer { display: flex; justify-content: center; margin-top: 24px; }
+        .reset-btn { width: auto; padding: 12px 32px; border-radius: 100px; }
+
+        #status { text-align: center; font-size: 12px; min-height: 20px; margin-top: 10px; font-weight: 600; opacity: 0; }
+        .loader-container { display: none; text-align: center; padding: 12px; background: var(--glass); border-radius: 16px; margin-bottom: 12px; border: 1px solid var(--glass-border); }
+        .spinner { width: 24px; height: 24px; border: 3px solid rgba(255,255,255,0.1); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .full-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); z-index: 2000; display: none; flex-direction: column; padding: 25px; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+        .full-modal.active { display: flex; }
+        .crop-wrap { flex: 1; background: #000; border-radius: 24px; overflow: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid var(--glass-border);}
+        
+        /* New: History copy button style */
+        .history-item { background: var(--glass); padding: 16px; border-radius: 16px; margin-bottom: 12px; border: 1px solid var(--glass-border); position: relative;}
+        .history-copy-btn { position: absolute; right: 12px; top: 12px; padding: 6px 12px; font-size: 11px; font-weight: 600; border-radius: 8px; background: var(--glass); border: 1px solid var(--glass-border); color: var(--text); z-index: 2; }
+    </style>
+</head>
+<body>
+<div class="app-card">
+    <div class="header">
+        <div class="logo">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="rgba(0, 229, 255, 0.15)" stroke="#00e5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+            </svg>
+            Lume
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <button class="icon-btn" title="History" onclick="toggleHistory()"><i data-lucide="layout-list" size="18"></i></button>
+            <button class="icon-btn" title="Theme" onclick="toggleTheme()"><i id="themeIcon" data-lucide="moon" size="18"></i></button>
+        </div>
+    </div>
+
+    <div class="lang-selector">
+        <div class="lang-box">
+            <input type="text" class="search-input" placeholder="From..." oninput="filterLangs(this.value, 'fromLang')">
+            <select id="fromLang"></select>
+        </div>
+        <button class="swap-btn" onclick="swapLangs()"><i data-lucide="repeat" size="16"></i></button>
+        <div class="lang-box">
+            <input type="text" class="search-input" placeholder="To..." oninput="filterLangs(this.value, 'toLang')">
+            <select id="toLang"></select>
+        </div>
+    </div>
+
+    <div id="previewBox" class="img-preview-container"><img id="mainPreview"></div>
+    
+    <textarea id="inputText" placeholder="Type or paste text here..."></textarea>
+    
+    <div class="action-grid" style="margin-top:10px;">
+        <button class="sub-btn" onclick="startVoice()"><i data-lucide="mic" size="16"></i>Voice Input</button>
+        <button class="sub-btn" onclick="document.getElementById('uploadInp').click()"><i data-lucide="image" size="16"></i>Scan Image</button>
+    </div>
+
+    <button class="main-btn" onclick="translateText()">Translate Now</button>
+
+    <div class="loader-container" id="loader">
+        <div class="spinner"></div>
+        <p id="loaderText" style="font-size: 12px; margin-top: 8px; color: var(--text-dim);">Processing...</p>
+    </div>
+
+    <textarea id="outputText" readonly placeholder="Translation results..."></textarea>
+    
+    <div class="copy-footer">
+        <button class="copy-btn-small" onclick="speakText()">
+            <i data-lucide="volume-2" size="16"></i> Listen
+        </button>
+        <button class="copy-btn-small" onclick="copyText('outputText')">
+            <i data-lucide="copy" size="16"></i> Copy Result
+        </button>
+    </div>
+
+    <div class="center-footer">
+        <button class="sub-btn reset-btn" onclick="clearAll()">
+            <i data-lucide="eraser" size="16"></i> Reset Everything
+        </button>
+    </div>
+
+    <div id="status"></div>
+
+    <input type="file" id="uploadInp" accept="image/*" onchange="startCropper(event)" hidden>
+
+    <div id="cropModal" class="full-modal">
+        <div class="header"><h3>Adjust Image</h3><button class="icon-btn" onclick="closeModal('cropModal')"><i data-lucide="x"></i></button></div>
+        <div class="crop-wrap"><img id="cropTarget"></div>
+        <button class="main-btn" style="margin-top:20px" onclick="finishCrop()">Extract Text</button>
+    </div>
+
+    <div id="historyPanel" class="full-modal">
+        <div class="header"><h3>Recent History</h3><button class="icon-btn" onclick="toggleHistory()"><i data-lucide="x"></i></button></div>
+        <div id="historyList" style="flex:1; overflow-y:auto;"></div>
+        <button class="main-btn" style="background:var(--error); margin-top:15px; box-shadow:none;" onclick="clearHistory()">Clear All Data</button>
+    </div>
+</div>
+
+<script>
+const languages = {"auto":"Auto Detect","af":"Afrikaans","sq":"Albanian","am":"Amharic","ar":"Arabic","hy":"Armenian","az":"Azerbaijani","eu":"Basque","be":"Belarusian","bn":"Bengali","bs":"Bosnian","bg":"Bulgarian","ca":"Catalan","ceb":"Cebuano","ny":"Chichewa","zh-CN":"Chinese (Simp)","zh-TW":"Chinese (Trad)","co":"Corsican","hr":"Croatian","cs":"Czech","da":"Danish","nl":"Dutch","en":"English","eo":"Esperanto","et":"Estonian","tl":"Filipino","fi":"Finnish","fr":"French","fy":"Frisian","gl":"Galician","ka":"Georgian","de":"German","el":"Greek","gu":"Gujarati","ht":"Haitian Creole","ha":"Hausa","haw":"Hawaiian","iw":"Hebrew","hi":"Hindi","hmn":"Hmong","hu":"Hungarian","is":"Icelandic","ig":"Igbo","id":"Indonesian","ga":"Irish","it":"Italian","ja":"Japanese","jw":"Javanese","kn":"Kannada","kk":"Kazakh","km":"Khmer","ko":"Korean","ku":"Kurdish (Kurmanji)","ky":"Kyrgyz","lo":"Lao","la":"Latin","lv":"Latvian","lt":"Lithuanian","lb":"Luxembourgish","mk":"Macedonian","mg":"Malagasy","ms":"Malay","ml":"Malayalam","mt":"Maltese","mi":"Maori","mr":"Marathi","mn":"Mongolian","my":"Myanmar (Burmese)","ne":"Nepali","no":"Norwegian","ps":"Pashto","fa":"Persian","pl":"Polish","pt":"Portuguese","pa":"Punjabi","ro":"Romanian","ru":"Russian","sm":"Samoan","gd":"Scots Gaelic","sr":"Serbian","st":"Sesotho","sn":"Shona","sd":"Sindhi","si":"Sinhala","sk":"Slovak","sl":"Slovenian","so":"Somali","es":"Spanish","su":"Sundanese","sw":"Swahili","sv":"Swedish","tg":"Tajik","ta":"Tamil","te":"Telugu","th":"Thai","tr":"Turkish","uk":"Ukrainian","ur":"Urdu","uz":"Uzbek","vi":"Vietnamese","cy":"Welsh","xh":"Xhosa","yi":"Yiddish","yo":"Yoruba","zu":"Zulu"};
+const sortedKeys = Object.keys(languages).sort((a,b) => languages[a].localeCompare(languages[b]));
+let cropperInstance = null;
+let ocrWorker = null;
+
+async function init() {
+    const fromS = document.getElementById('fromLang');
+    const toS = document.getElementById('toLang');
+    sortedKeys.forEach(k => {
+        fromS.add(new Option(languages[k], k));
+        toS.add(new Option(languages[k], k));
+    });
+    fromS.value = 'auto'; toS.value = 'en';
+    lucide.createIcons();
+    try { ocrWorker = await Tesseract.createWorker(); } catch (e) { console.error(e); }
+}
+
+function swapLangs() {
+    const from = document.getElementById('fromLang');
+    const to = document.getElementById('toLang');
+    
+    if(from.value === 'auto') {
+        showStatus("Cannot swap Auto Detect", false);
+        return;
+    }
+    
+    // Save selections
+    const tempFrom = from.value;
+    const tempTo = to.value;
+
+    // Reset search inputs so options re-appear
+    document.querySelectorAll('.search-input').forEach(inp => inp.value = '');
+    
+    // Clear filters to rebuild full DOM options
+    filterLangs('', 'fromLang');
+    filterLangs('', 'toLang');
+
+    // Assign swapped selections safely
+    from.value = tempTo;
+    to.value = tempFrom;
+    
+    showStatus("Languages swapped", true);
+}
+
+function toggleTheme() {
+    const isLight = document.body.classList.toggle('light');
+    const icon = document.getElementById('themeIcon');
+    icon.setAttribute('data-lucide', isLight ? 'sun' : 'moon');
+    lucide.createIcons();
+}
+
+function startCropper(e) {
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+        const img = document.getElementById('cropTarget');
+        img.src = event.target.result;
+        document.getElementById('cropModal').classList.add('active');
+        if(cropperInstance) cropperInstance.destroy();
+        setTimeout(() => { cropperInstance = new Cropper(img, { viewMode: 1, autoCropArea: 1 }); }, 100);
+    };
+    reader.readAsDataURL(file);
+}
+
+function finishCrop() {
+    const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 1200 });
+    document.getElementById('mainPreview').src = canvas.toDataURL('image/jpeg');
+    document.getElementById('previewBox').style.display = 'block';
+    canvas.toBlob(blob => {
+        closeModal('cropModal');
+        runOCR(new File([blob], "input.jpg", { type: "image/jpeg" }));
+    }, 'image/jpeg', 0.8);
+}
+
+async function runOCR(file) {
+    setLoading(true);
+    try {
+        if (!ocrWorker) ocrWorker = await Tesseract.createWorker();
+        await ocrWorker.loadLanguage('eng');
+        await ocrWorker.initialize('eng');
+        const { data: { text } } = await ocrWorker.recognize(file);
+        const cleanText = (text || "").trim();
+        if (cleanText.length < 1) {
+            showStatus("No text found", false);
+            setLoading(false);
+            return;
+        }
+        document.getElementById('inputText').value = cleanText;
+        translateText();
+    } catch (e) {
+        showStatus("OCR Error", false);
+        setLoading(false);
+    }
+}
+
+async function translateText() {
+    const text = document.getElementById('inputText').value.trim();
+    if(!text) return;
+    setLoading(true);
+    try {
+        const from = document.getElementById('fromLang').value;
+        const to = document.getElementById('toLang').value;
+        const pair = `${from === 'auto' ? 'autodetect' : from}|${to}`;
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${pair}`);
+        const data = await res.json();
+        if (data.responseData) {
+            const translated = data.responseData.translatedText;
+            document.getElementById('outputText').value = translated;
+            saveHist(text, translated);
+        }
+    } catch (e) { showStatus("API Error", false); }
+    finally { setLoading(false); }
+}
+
+function saveHist(o, t) {
+    let h = JSON.parse(localStorage.getItem('lume_hist') || '[]');
+    h.unshift({ o, t, id: Date.now() });
+    localStorage.setItem('lume_hist', JSON.stringify(h.slice(0, 20)));
+}
+
+function clearHistory() {
+    localStorage.removeItem('lume_hist');
+    renderHistory();
+    showStatus("History cleared", true);
+}
+
+function renderHistory() {
+    const h = JSON.parse(localStorage.getItem('lume_hist') || '[]');
+    document.getElementById('historyList').innerHTML = h.map(i => `
+        <div class="history-item">
+            <button class="history-copy-btn" onclick="copyValue('${i.t.replace(/'/g, "\\'")}')">Copy</button>
+            <div style="font-size:10px; color:var(--accent); font-weight:700; margin-bottom:4px; padding-right:50px;">ORIGINAL</div>
+            <div style="font-size:13px; opacity:0.8; margin-bottom:8px; padding-right:50px;">${i.o}</div>
+            <div style="font-size:10px; color:var(--success); font-weight:700; margin-bottom:4px;">TRANSLATION</div>
+            <div style="font-size:14px; font-weight:600;">${i.t}</div>
+        </div>
+    `).join('') || "<p style='text-align:center; padding:40px; opacity:0.4'>Empty history</p>";
+}
+
+function toggleHistory() {
+    const p = document.getElementById('historyPanel');
+    p.classList.toggle('active');
+    if(p.classList.contains('active')) renderHistory();
+}
+
+function setLoading(show) { document.getElementById('loader').style.display = show ? 'block' : 'none'; }
+
+function showStatus(msg, ok) {
+    const s = document.getElementById('status');
+    s.innerText = msg; s.style.opacity = 1; s.style.color = ok ? 'var(--success)' : 'var(--error)';
+    setTimeout(() => s.style.opacity = 0, 2500);
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function clearAll() {
+    document.getElementById('inputText').value = "";
+    document.getElementById('outputText').value = "";
+    document.getElementById('previewBox').style.display = 'none';
+}
+
+function copyText(id) { 
+    const el = document.getElementById(id); 
+    if(!el.value) return;
+    navigator.clipboard.writeText(el.value);
+    showStatus("Copied to clipboard", true); 
+}
+
+// New function to handle raw string copying from the history logs
+function copyValue(val) {
+    navigator.clipboard.writeText(val);
+    showStatus("Copied from history", true); 
+}
+
+function speakText() { 
+    const text = document.getElementById('outputText').value;
+    if(!text) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    
+    // Automatically sets language voice to the target language translation
+    const targetLang = document.getElementById('toLang').value;
+    if (targetLang !== 'auto') {
+        utterance.lang = targetLang;
+    }
+    
+    window.speechSynthesis.speak(utterance); 
+}
+
+function startVoice() {
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!R) { showStatus("Voice not supported", false); return; }
+    const r = new R(); 
+    
+    // Sets voice recognition to listen in the selected "from" language
+    const fromLang = document.getElementById('fromLang').value;
+    if (fromLang !== 'auto') {
+        r.lang = fromLang;
+    }
+
+    r.start();
+    r.onresult = e => { document.getElementById('inputText').value = e.results[0][0].transcript; translateText(); };
+}
+
+function filterLangs(q, id) {
+    const s = document.getElementById(id); const cur = s.value; s.innerHTML = "";
+    sortedKeys.filter(k => languages[k].toLowerCase().includes(q.toLowerCase())).forEach(k => s.add(new Option(languages[k], k)));
+    
+    // Ensure the currently selected option doesn't get completely lost if typed over
+    s.value = [...s.options].some(o => o.value === cur) ? cur : s.options[0].value;
+}
+
+init();
+</script>
+</body>
+</html>
